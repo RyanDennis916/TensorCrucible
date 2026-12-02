@@ -130,6 +130,62 @@ def float32_to_bfloat16(values: npt.ArrayLike) -> npt.NDArray[np.uint16]:
     return np.where(nan, quiet, rounded)
 
 
+def float64_to_bfloat16(values: npt.ArrayLike) -> npt.NDArray[np.uint16]:
+    """Round to nearest even, via round-to-odd float32 to avoid double rounding."""
+    x = np.asarray(values)
+    if x.dtype != np.float64:
+        raise TypeError(f"expected float64, got {x.dtype}")
+    with np.errstate(over="ignore"):
+        t = x.astype(np.float32)
+    bits = t.view(np.uint32).copy()
+    back = t.astype(np.float64)
+    inexact = np.isfinite(x) & (back != x)
+    bits[inexact & (np.abs(back) > np.abs(x))] -= np.uint32(1)  # truncate toward zero
+    bits[inexact] |= np.uint32(1)
+    return float32_to_bfloat16(bits.view(np.float32))
+
+
+_UINT = {16: np.uint16, 32: np.uint32, 64: np.uint64}
+
+
+def round_to_format(values: npt.ArrayLike, fmt: FloatFormat) -> np.ndarray:
+    """Round float64 values to fmt storage, nearest even. bfloat16 returns uint16 bits."""
+    x = np.asarray(values)
+    if x.dtype != np.float64:
+        raise TypeError(f"expected float64, got {x.dtype}")
+    if fmt is BFLOAT16:
+        return float64_to_bfloat16(x)
+    with np.errstate(over="ignore"):
+        return x.astype(fmt.storage_dtype)
+
+
+def storage_to_float64(storage: npt.ArrayLike, fmt: FloatFormat) -> npt.NDArray[np.float64]:
+    """Exact."""
+    a = np.asarray(storage)
+    if a.dtype != fmt.storage_dtype:
+        raise TypeError(f"expected {fmt.storage_dtype} storage for {fmt.name}, got {a.dtype}")
+    if fmt is BFLOAT16:
+        return bfloat16_to_float32(a).astype(np.float64)
+    return a.astype(np.float64)
+
+
+def next_representable(storage: npt.ArrayLike, fmt: FloatFormat, direction: int) -> np.ndarray:
+    """Adjacent fmt value toward +inf (direction 1) or -inf (direction -1). Finite input only."""
+    if direction not in (1, -1):
+        raise ValueError("direction must be 1 or -1")
+    a = np.asarray(storage)
+    if not np.all(np.isfinite(storage_to_float64(a, fmt))):
+        raise ValueError("finite values only")
+    uint = _UINT[fmt.bits]
+    sign = uint(1 << (fmt.bits - 1))
+    b = a.view(uint)
+    magnitude = (b & ~sign).astype(np.int64)
+    ordered = np.where((b & sign) != 0, -magnitude, magnitude) + direction
+    stepped = np.abs(ordered).astype(uint)
+    stepped = np.where(ordered < 0, stepped | sign, stepped).astype(uint)
+    return stepped.view(fmt.storage_dtype)
+
+
 def digest(array: npt.ArrayLike, logical_dtype: str | None = None) -> str:
     """SHA-256 of values, independent of layout and byte order."""
     a = np.asarray(array)
