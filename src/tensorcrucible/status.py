@@ -1,4 +1,4 @@
-"""Status vocabulary. Values are part of the artifact schema."""
+"""Status enums. Values are artifact schema."""
 
 from __future__ import annotations
 
@@ -70,7 +70,7 @@ def allowed_transitions(current: Stage | str) -> frozenset[Stage]:
 
 
 def advance(current: Stage | str, target: Stage | str, reason: str | None = None) -> Stage:
-    """Return target if the move is allowed. Rejection requires a reason."""
+    """Rejection requires a reason."""
     current, target = Stage(current), Stage(target)
     if target not in _TRANSITIONS[current]:
         raise InvalidTransition(f"{current} -> {target} not allowed")

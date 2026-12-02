@@ -1,4 +1,4 @@
-"""Floating-point format facts, exact lifting, bfloat16 bits, value digests."""
+"""Float formats, exact lifting, bfloat16, digests."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ import numpy.typing as npt
 
 @dataclass(frozen=True, slots=True)
 class FloatFormat:
-    """Binary IEEE-style format. precision counts the implicit bit."""
+    """precision includes the implicit bit."""
 
     name: str
     bits: int
@@ -61,7 +61,7 @@ def get_format(dtype: str | np.dtype | type) -> FloatFormat:
 
 
 def products_exact_in_float64(fmt: FloatFormat) -> bool:
-    """True if any product of two finite fmt values is exact in float64."""
+    """Products of two fmt values are exact in float64."""
     fits_precision = 2 * fmt.precision <= FLOAT64.precision
     smallest = 2 * (fmt.min_exponent - fmt.precision + 1)
     no_underflow = smallest >= FLOAT64.min_exponent - FLOAT64.precision + 1
@@ -80,14 +80,14 @@ _LIFTABLE_TYPES = (float, np.float16, np.float32)  # np.float64 subclasses float
 def _finite_float(x: float | np.floating) -> float:
     if not isinstance(x, _LIFTABLE_TYPES):
         raise TypeError(f"cannot lift {type(x).__name__} exactly; decode bfloat16 first")
-    v = float(x)  # exact widening for float16, float32, float64
+    v = float(x)  # exact widening
     if not math.isfinite(v):
         raise NonFiniteValue(v)
     return v
 
 
 def to_fraction(x: float | np.floating) -> Fraction:
-    """Exact rational value. Signed zero maps to 0."""
+    """Signed zero maps to 0."""
     return Fraction(_finite_float(x))
 
 
@@ -102,14 +102,14 @@ def to_fractions(array: npt.ArrayLike) -> npt.NDArray[np.object_]:
 
 
 def to_mpf(x: float | np.floating) -> mpmath.mpf:
-    """Exact mpf value regardless of the current context precision."""
+    """Exact at any context precision."""
     v = _finite_float(x)
     with mpmath.workprec(max(mpmath.mp.prec, FLOAT64.precision)):
         return mpmath.mpf(v)
 
 
 def bfloat16_to_float32(bits: npt.ArrayLike) -> npt.NDArray[np.float32]:
-    """Decode raw bfloat16 bits. Exact."""
+    """Exact."""
     b = np.asarray(bits)
     if b.dtype != np.uint16:
         raise TypeError(f"expected uint16 bits, got {b.dtype}")
@@ -117,10 +117,7 @@ def bfloat16_to_float32(bits: npt.ArrayLike) -> npt.NDArray[np.float32]:
 
 
 def float32_to_bfloat16(values: npt.ArrayLike) -> npt.NDArray[np.uint16]:
-    """Round float32 to bfloat16 bits, nearest even. NaN stays NaN with its sign.
-
-    Accepts float32 only, since rounding wider inputs through float32 double rounds.
-    """
+    """Round to nearest even. float32 only, to avoid double rounding."""
     x = np.asarray(values)
     if x.dtype != np.float32:
         raise TypeError(f"expected float32, got {x.dtype}")
@@ -134,7 +131,7 @@ def float32_to_bfloat16(values: npt.ArrayLike) -> npt.NDArray[np.uint16]:
 
 
 def digest(array: npt.ArrayLike, logical_dtype: str | None = None) -> str:
-    """SHA-256 of logical values. Independent of memory order and byte order."""
+    """SHA-256 of values, independent of layout and byte order."""
     a = np.asarray(array)
     if a.dtype.kind not in "biuf":
         raise TypeError(f"cannot digest dtype {a.dtype}")

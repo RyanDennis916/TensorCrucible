@@ -32,16 +32,18 @@ def from_bits(value, uint, flt):
 
 
 def mpf_to_fraction(x):
-    man, exp = x.man_exp
-    return Fraction(man) * Fraction(2) ** exp
+    sign, man, exp, _ = x._mpf_  # man_exp drops the sign
+    return (-1) ** sign * Fraction(man) * Fraction(2) ** exp
 
 
 def bits_of(fmt):
+    """Finite values from raw bits, sign drawn separately."""
     uint = {16: np.uint16, 32: np.uint32, 64: np.uint64}[fmt.bits]
     flt = fmt.storage_dtype.type
+    sign_bit = 1 << (fmt.bits - 1)
     return (
-        st.integers(0, 2**fmt.bits - 1)
-        .map(lambda v: from_bits(v, uint, flt))
+        st.tuples(st.booleans(), st.integers(0, sign_bit - 1))
+        .map(lambda t: from_bits(t[1] | (sign_bit if t[0] else 0), uint, flt))
         .filter(lambda x: math.isfinite(float(x)))
     )
 
@@ -172,7 +174,7 @@ def test_mpf_keeps_higher_context_precision():
 
 
 def bf16_reference(x):
-    """Round float32 to bfloat16 bits via exact rationals."""
+    """Exact-rational bfloat16 rounding."""
     bits = int(np.array([x], np.float32).view(np.uint32)[0])
     low = bits >> 16
     high = low + 1
