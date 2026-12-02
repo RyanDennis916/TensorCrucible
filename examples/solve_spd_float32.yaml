@@ -1,0 +1,46 @@
+schema_version: 1
+operation: linear_solve
+
+inputs:
+  matrix:
+    family: positive_definite
+    shape: [64, 64]
+    spectrum:
+      type: geometric
+      minimum: 1.0
+      maximum: 100.0
+    realized_constraints:
+      positive_definite: true
+      condition_2:
+        minimum: 30.0
+        maximum: 120.0
+  rhs:
+    family: bounded_vector
+    length: 64
+    minimum: -1.0
+    maximum: 1.0
+
+execution:
+  backend: numpy
+  device: cpu
+  input_dtype: float32
+  deterministic_policy: record_and_repeat
+
+accuracy:
+  metric: normwise_backward_error
+  screening_reference: float64
+  confirmation:
+    method: adaptive_precision
+    initial_decimal_digits: 80
+    maximum_decimal_digits: 320
+
+search:
+  method: random
+  seed: 11
+  budget:
+    wall_seconds: 600
+  archive:
+    maximum_cases: 20
+
+output:
+  directory: cases/solve_campaign
