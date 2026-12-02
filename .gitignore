@@ -21,9 +21,6 @@ cases/
 checkpoints/
 *.tmp/
 
-# Design doc
-numerical_tensor_generator_design.md
-
 # Editors/OS
 .vscode/
 .idea/
