@@ -13,7 +13,6 @@ from tensorcrucible.status import ReferenceLevel
 
 
 def exact_sum(values: npt.ArrayLike) -> Fraction:
-
     return sum(to_fractions(values).ravel(), Fraction(0))
 
 
@@ -38,7 +37,6 @@ class SumCheck:
 
 
 def check_sum(values: npt.ArrayLike, computed: float | np.floating) -> SumCheck:
-
     exact = exact_sum(values)
     try:
         absolute: Fraction | None = abs(to_fraction(computed) - exact)

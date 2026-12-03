@@ -816,6 +816,7 @@ The example values demonstrate configuration structure. Release defaults and tol
 def custom_solve(matrix, rhs):
     return my_library.solve(matrix, rhs)
 
+
 target = tc.CallableTarget(
     function=custom_solve,
     operation="linear_solve",
@@ -1462,6 +1463,9 @@ The Jacobik comparison is based on the README supplied by the user. Its source c
 | Rounding to target | float64 to float16, float32 by NumPy cast (tested as a single correct rounding). float64 to bfloat16 via round-to-odd float32, avoiding double rounding |
 | Haar orthogonal factor | QR of a Gaussian matrix with columns signed so diag(R) is positive |
 | Bounded vectors | Sample uniformly between the tightest representable bounds inside [min, max], so realized values never leave the requested range |
+| Validation results | Each check is a `Measurement` with value, bounds, method, and evidence (verified or estimated). `passed` is true, false, or undetermined. A candidate is admitted only if every check passed |
+| Positive definiteness | Default: float64 `eigvalsh` with heuristic margin 8 n u ‖A‖_F, estimated. `exact=True`: Sylvester criterion by Bareiss integer elimination on the integer-scaled realized matrix, verified. About 0.15 to 0.4 s at n = 64, 5 to 12 s at n = 128; larger sizes need a verified floating-point method |
+| Realized condition number | Interval from the eigenvalue margin, clamped at 1, compared with the requested range. Always estimated |
 | Realized arrays | Read-only, C-contiguous. Saved realized arrays, not seeds, are authoritative, since QR and matmul bits can vary with BLAS build and threads |
 | Contract threshold | eta > c n u with c declared in the specification. No validated default |
 | Specification parsing | Structural checks only. Unknown keys, duplicate keys, bools as numbers, and exponent strings like `1e-6` are rejected with a dotted path. Null means default |
@@ -1477,8 +1481,8 @@ The Jacobik comparison is based on the README supplied by the user. Its source c
 | 2 | Exact reference for the cancellation example: `references/exact_small.py`, `references/ordered.py` | Done, 142 tests total |
 | 3 | Specification dataclasses and YAML loading: `specification.py`, `examples/solve_spd_float32.yaml` | Done, 254 tests total |
 | 4 | Positive-definite and bounded vector families: `families/`, `rng.py`, rounding additions in `precision.py` | Done, 325 tests total |
-| 5 | Realized-input validation with estimated and verified labels | Next |
-| 6 | NumPy and SciPy solve targets, metrics, references, capability registry | Planned |
+| 5 | Realized-input validation with estimated and verified labels: `validation/` | Done, 361 tests total |
+| 6 | NumPy and SciPy solve targets, metrics, references, capability registry | Next |
 | 7 | Random search, budget, cost accounting, archive | Planned |
 | 8 | Case artifacts and replay | Planned |
 | 9 | CLI: check, generate, search, inspect, replay | Planned |
